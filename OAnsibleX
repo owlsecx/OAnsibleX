@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+from oansiblex.common import *  # noqa
+from oansiblex.state import *  # noqa
+from oansiblex.ui import *  # noqa
+from oansiblex.config import *  # noqa
+from oansiblex.findings import *  # noqa
+from oansiblex.rules import *  # noqa
+from oansiblex.yaml import *  # noqa
+from oansiblex.util import *  # noqa
+from oansiblex.analyze import *  # noqa
+from oansiblex.scan import *  # noqa
+from oansiblex.report import *  # noqa
+from oansiblex.demo import *  # noqa
+from oansiblex.cli import *  # noqa
+
+if __name__ == "__main__":
+    main()
