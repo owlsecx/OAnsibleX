@@ -1,59 +1,158 @@
-# 🦉 OAnsibleX
+<h1 align="center">🦉 OAnsibleX</h1>
+
+<p align="center"><b>Ansible Security Linter</b><br/>
+playbooks · roles · inventory · ansible.cfg · vault · supply chain · offline</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Linux-0a0c10?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Category-OCore-blue?style=flat-square"/>
-  <img src="https://img.shields.io/badge/License-Proprietary-orange?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Part%20of-OwlSec%20Toolkit-7b5ea7?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Version-1.0.0-cyan?style=flat-square"/>
+  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Category-OAudit-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/License-GPL--3.0-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Python%203-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Deps-stdlib%20only-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Version-1.0-0a0a0a?style=flat-square&labelColor=b30000"/>
 </p>
 
-> **OAnsibleX** — Ansible Security Linter (Offline)
+<p align="center">
+  <a href="https://github.com/owlsecx/OAnsibleX/releases/tag/v1.0"><b>⬇️ Download v1.0</b></a> ·
+  <a href="https://owlsec.org"><b>owlsec.org</b></a>
+</p>
 
 ---
 
-> ⚠️ **AUTHORISED USE ONLY** — Use only on systems you own or have explicit written permission to test. Unauthorised use is illegal.
+> ⚠️ **AUTHORISED USE ONLY** — Lint only Ansible projects and configs you are authorised to assess. Unauthorised use is illegal.
 
 ---
 
 ## 📌 Overview
 
-OAnsibleX is an offline, read-only security linter for Ansible projects, covering ansible.cfg, inventories, playbooks, roles, group/host vars and Galaxy requirements. It ships its own stdlib-only YAML-lite parser and never executes or modifies the files it scans, making it safe to run in CI. Findings are mapped to CWE and MITRE ATT&CK with remediation and an overall score/grade.
+> 🔓 **OAnsibleX is fully open source.** The complete source code is published in
+> this repository under the GNU GPL-3.0. Nothing is hidden: read it, build it, audit it.
+
+OAnsibleX is an offline Ansible security linter written in pure Python. Point it at a project, playbook, role, inventory or ansible.cfg and it flags host_key_checking=False, plaintext secrets, weak vaults, curl|bash, cleartext get_url, loose modes, unpinned Galaxy collections, risky become/no_log gaps and more — with CWE/ATT&CK mappings, A+…F grading, and txt/md/json/csv/SARIF export. Ships its own dependency-free YAML parser.
+
+---
+
+## 💭 Why I built this
+
+Ansible estates get owned by the same handful of misconfigs, and the scanners I had wanted a full Ansible install. I wanted an offline linter with its own YAML parser, rule IDs, and SARIF for CI. That is OAnsibleX.
+
+— Khaled.s.Haddad
 
 ---
 
 ## ✨ Features
 
-- Stdlib-only YAML-lite parser (multi-doc, anchors/aliases, block scalars, !vault)
-- Audits ansible.cfg, INI/YAML inventories, playbooks, roles and group/host vars
-- Detects curl|bash, shell injection, disabled TLS verification and plaintext secrets
-- Galaxy requirements review for unpinned versions and untrusted sources
-- CWE + MITRE ATT&CK mapping, scoring/grade and inline suppression
-- Exports TXT / Markdown / JSON / CSV / SARIF 2.1.0 with CI fail-on gates
+- **Offline lint** of playbooks, roles, inventory and ansible.cfg
+- **70+ rules** with CWE and ATT&CK mappings
+- **A+…F grading** and `--fail-on` for CI gates
+- **Dependency-free YAML parser** — nothing to install
+- txt / md / json / csv / SARIF export and `--demo` self-test
 
 ---
 
 ## ⚙️ Requirements
 
 - **Linux**
-- **No Python installation needed** — runs as a standalone executable
+- Python 3.8+ (standard library only)
+
+---
+
+## 📥 Install / Download
+
+**Prebuilt Linux x86-64 binary** — download `OAnsibleX` from the
+[v1.0 release](https://github.com/owlsecx/OAnsibleX/releases/tag/v1.0):
+
+```bash
+chmod +x OAnsibleX
+./OAnsibleX
+```
+
+**From source:**
+
+```bash
+git clone https://github.com/owlsecx/OAnsibleX.git
+cd OAnsibleX
+python3 OAnsibleX --help
+# or:
+python3 -m oansiblex --help
+```
 
 ---
 
 ## 🚀 Usage
 
 ```bash
-./OAnsibleX --path ./playbooks/
-./OAnsibleX -p site.yml --format sarif -o report.sarif --fail-on high
-./OAnsibleX --demo
-./OAnsibleX --help
+# scan a project
+python3 OAnsibleX --path ./my-ansible-repo
+
+# single file, Markdown out
+python3 OAnsibleX --path site.yml --format md
+
+# CI gate with SARIF
+python3 OAnsibleX --path . --format sarif -o ansible.sarif --fail-on high
+
+# list / explain rules
+python3 OAnsibleX --list-rules
+python3 OAnsibleX --explain OAX-CFG-001
+
+# built-in self-test
+python3 OAnsibleX --demo
 ```
+
+Run `OAnsibleX` with no flags for the interactive menu where available. `--help` lists every flag.
+
+---
+
+## 🗂️ Project layout
+
+```
+LICENSE
+README.md
+pyproject.toml
+.gitignore
+OAnsibleX
+oansiblex/
+oansiblex/__init__.py
+oansiblex/analyze.py
+oansiblex/cli.py
+oansiblex/common.py
+oansiblex/config.py
+oansiblex/demo.py
+oansiblex/findings.py
+oansiblex/report.py
+oansiblex/rules.py
+oansiblex/scan.py
+oansiblex/state.py
+oansiblex/ui.py
+oansiblex/util.py
+oansiblex/yaml.py
+```
+
+---
+
+## 🔍 Transparency
+
+OAnsibleX is fully open source: the complete code is in this repository, so you can
+read exactly what it does. **No telemetry, no analytics, no licence check-in.**
+It uses only the Python standard library. Verify it yourself — read the source.
+
+Release signing, GPL compliance and vulnerability reporting:
+[**TRUST.md**](https://github.com/owlsecx/owl-os/blob/main/TRUST.md)
+
+---
+
+## 🤝 Feedback
+
+Found a bug or have an idea? Open an
+[issue](https://github.com/owlsecx/OAnsibleX/issues). Pull requests are welcome.
 
 ---
 
 ## 📦 Part of OwlSec Toolkit
 
-This tool is part of the **OwlSec** suite — a collection of 275+ security and privacy tools.
+OAnsibleX is part of the **OwlSec Toolkit**: 275+ original security and privacy
+tools, shipped in [Owl OS](https://github.com/owlsecx/owl-os).
 
 🔗 [owlsec.org](https://owlsec.org)
 
@@ -61,31 +160,6 @@ This tool is part of the **OwlSec** suite — a collection of 275+ security and 
 
 ## ©️ License
 
-Proprietary — © 2026 Owlsec LLC. All rights reserved.
+© 2026 Khaled.s.Haddad / Owlsec LLC
 
-*Tools are distributed as pre-built executables. Source code is proprietary.*
-
----
-
-## 🔍 Verification & Transparency
-
-This tool is closed-source. These files let you see exactly what is inside it,
-without the source:
-
-- [`SBOM.cdx.json`](SBOM.cdx.json) — CycloneDX inventory: SHA-256 of this
-  binary, bundled CPython version, and every bundled library with its exact
-  version and license. Feed it to Grype, Trivy or Dependency-Track to audit
-  our dependencies for CVEs yourself.
-- [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) — the full license text
-  of every third-party component, extracted from this binary.
-
-**No telemetry, no analytics, no licence check-in.** This tool does not phone
-home. Verify that claim yourself:
-
-```bash
-sudo strace -f -e trace=network ./OAnsibleX --help   # watch every network call
-firejail --net=none ./OAnsibleX --help               # deny the network entirely
-```
-
-Release signing, GPL compliance and vulnerability reporting:
-[**TRUST.md**](https://github.com/owlsecx/owl-os/blob/main/TRUST.md)
+Released under the [GNU General Public License v3.0](LICENSE).
