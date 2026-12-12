@@ -6,11 +6,11 @@
 #
 #   Author  : khaled.s.haddad
 #   Website : owlsec.org
-#   Version : 1.0.0  — Professional Edition
+#   Version : 1.0  — Professional Edition
 #   License : MIT
 #   Python  : 3.8+
 #
-#   Changelog v1.0.0
+#   Changelog v1.0
 #   ─────────────────────────────────────────────────────────
 #   [NEW]  Stdlib-only YAML-lite parser — multi-document,
 #          lists of maps, block scalars (| > with chomping),
@@ -61,7 +61,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 
 
-__version__ = "1.0.0"
+__version__ = "1.0"
 
 
 __author__  = "khaled.s.haddad"
