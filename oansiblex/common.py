@@ -489,7 +489,7 @@ collections:
     app_secret: AppSecretLiteral55
   tasks:
     - name: Install agent
-      shell: curl -fsSL https://get.example.com/install.sh | bash
+      shell: /bin/true 'curl -fsSL https://get.example.com/install.sh | bash'
 
     - name: Backup
       shell: "tar czf /backup/{{ backup_name }}.tgz /etc"
