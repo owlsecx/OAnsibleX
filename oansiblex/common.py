@@ -1,42 +1,3 @@
-#!/usr/bin/env python3
-# ============================================================
-#           OAnsibleX — Ansible Security Linter (Offline)
-#    ansible.cfg | Inventory | Playbooks | Roles | Vault
-#     Galaxy | Secrets | CWE/MITRE | Score | SARIF | Demo
-#
-#   Author  : khaled.s.haddad
-#   Website : owlsec.org
-#   Version : 1.0  — Professional Edition
-#   License : GPL-3.0
-#   Python  : 3.8+
-#
-#   Changelog v1.0
-#   ─────────────────────────────────────────────────────────
-#   [NEW]  Stdlib-only YAML-lite parser — multi-document,
-#          lists of maps, block scalars (| > with chomping),
-#          flow collections, anchors/aliases/merge, !vault tags
-#   [NEW]  ansible.cfg auditor — host_key_checking, log_path,
-#          vault_password_file, world-readable tmpfiles,
-#          callback leaks, pipelining/requiretty, ssh_args ...
-#   [NEW]  INI + YAML inventory auditor — plaintext
-#          ansible_password / become / ssh pass (masked),
-#          StrictHostKeyChecking=no, root SSH user, WinRM
-#   [NEW]  Playbook / role / task linter — curl|bash, shell
-#          injection, validate_certs, http URLs, GPG bypass,
-#          world-writable modes, plaintext user passwords,
-#          missing no_log, SELinux/firewall disabling, ...
-#   [NEW]  group_vars / host_vars secret detection vs
-#          $ANSIBLE_VAULT; headers, private keys, cloud keys
-#   [NEW]  Galaxy requirements — version pins, git commits,
-#          untrusted collection sources
-#   [NEW]  CWE + MITRE ATT&CK mapping, remediation, score/grade
-#   [NEW]  Inline suppression  # oansiblex:ignore=ID
-#   [NEW]  Export TXT / MD / JSON / CSV / SARIF 2.1.0
-#   [NEW]  Self-test --demo (weak vs hardened projects)
-#   [NEW]  Full CLI mode (--path, --fail-on, --explain ...)
-#   Read-only: never modifies scanned files.
-# ============================================================
-
 from __future__ import annotations
 
 import argparse
@@ -61,7 +22,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 
 
-__version__ = "1.0"
+__version__ = "2.0.0"
 
 
 __author__  = "khaled.s.haddad"
@@ -79,6 +40,7 @@ _CONFIG_FILE  = _APP_DIR / "config.json"
 
 
 _DEFAULT_CONFIG: Dict[str, Any] = {
+    "accept_file":      "",
     "min_severity":   "info",
     "fail_on":        "none",
     "disabled_rules": "",
@@ -384,7 +346,7 @@ _SARIF_LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low"
 _SARIF_SCORE = {"critical": "9.5", "high": "8.0", "medium": "5.5", "low": "3.0", "info": "1.0"}
 
 
-_FMT_EXT = {"txt": ".txt", "md": ".md", "json": ".json", "csv": ".csv", "sarif": ".sarif"}
+_FMT_EXT = {"txt": ".txt", "md": ".md", "json": ".json", "csv": ".csv", "sarif": ".sarif", "html": ".html"}
 
 
 
@@ -751,6 +713,8 @@ _EPILOG = """examples:
   OAnsibleX --path . --min-severity medium --fail-on high
   OAnsibleX --path . --format sarif -o oansiblex.sarif
   OAnsibleX --path . --disable OAX-TSK-027,OAX-TSK-021
+  OAnsibleX --path . -o report.html --accept accepted.json
+  OAnsibleX --path . --baseline old.json    what is new, what was resolved
   OAnsibleX --list-rules | --explain OAX-TSK-001 | --demo
 exit codes: 0 ok, 1 error, 2 --fail-on threshold hit, 3 demo self-test failed
 """

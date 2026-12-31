@@ -1,3 +1,5 @@
+from .accepted import accepted_text
+from .html_report import report_to_html
 from .common import *  # noqa: F401,F403
 from .config import CONFIG
 from .findings import sev_at_least, sev_label
@@ -10,41 +12,11 @@ from .ui import C, _GRADE_COLOR, _SEV_COLOR, color, err, info, ok, section, tabl
 # SCORING
 # ═══════════════════════════════════════════════════════════════
 
-def _letter(score: float) -> str:
-    if score >= 95: return "A+"
-    if score >= 85: return "A"
-    if score >= 72: return "B"
-    if score >= 58: return "C"
-    if score >= 45: return "D"
-    if score >= 30: return "E"
-    return "F"
 
 
 
 def grade_color(g: str) -> str:
     return color(g, _GRADE_COLOR.get(g, C.WHITE))
-
-
-
-def compute_score(findings: List[Dict[str, Any]]) -> Dict[str, Any]:
-    counts = {s: 0 for s in SEVERITIES}
-    per_rule: Dict[str, int] = {}
-    penalty = 0.0
-    for f in findings:
-        counts[f["severity"]] = counts.get(f["severity"], 0) + 1
-        n = per_rule.get(f["rule"], 0)
-        per_rule[f["rule"]] = n + 1
-        # diminishing penalty for repeats of the same rule
-        penalty += _SEV_PENALTY.get(f["severity"], 0) / (1 + n * 0.5)
-    score = max(0, round(100 - penalty))
-    grade = _letter(score)
-    if counts["critical"] and grade in ("A+", "A", "B", "C", "D"):
-        grade = "E" if score >= 30 else "F"
-    elif counts["high"] >= 4 and grade in ("A+", "A", "B", "C"):
-        grade = "D"
-    elif counts["high"] and grade == "A+":
-        grade = "A"
-    return {"score": score, "grade": grade, "counts": counts}
 
 
 
@@ -89,7 +61,7 @@ def report_to_txt(rep: Dict[str, Any], min_sev: str = "info") -> str:
         w(f"Suppressed inline: {len(rep['suppressed'])}\n")
         for f in rep["suppressed"]:
             w(f"  - {f['rule']} {_loc(f)}\n")
-    return out.getvalue()
+    return out.getvalue() + accepted_text(rep)
 
 
 
@@ -122,7 +94,7 @@ def report_to_md(rep: Dict[str, Any], min_sev: str = "info") -> str:
             lines.append(f"- Evidence: `{_md_escape(f['evidence'])}`")
         lines.append(f"- Remediation: {_md_escape(f['fix'])}")
         lines.append("")
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines) + "\n" + accepted_text(rep, "md")
 
 
 
@@ -186,7 +158,9 @@ def report_to_sarif(rep: Dict[str, Any], min_sev: str = "info") -> str:
 
 
 FORMATS = {"txt": report_to_txt, "md": report_to_md, "json": report_to_json,
-           "csv": report_to_csv, "sarif": report_to_sarif}
+           "csv": report_to_csv, "sarif": report_to_sarif,
+    "html": report_to_html,
+}
 
 
 

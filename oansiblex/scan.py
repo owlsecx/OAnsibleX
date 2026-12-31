@@ -2,7 +2,7 @@ from .common import *  # noqa: F401,F403
 from .analyze import analyze_cfg, analyze_ini_inventory, analyze_playbook, analyze_raw, analyze_requirements, analyze_vars_file, analyze_vault_file, analyze_yaml_inventory, looks_like_yaml_inventory
 from .config import CONFIG
 from .findings import FileSuppress, ScanContext
-from .report import compute_score
+from .scoring import compute_score
 from .ui import progress_bar, stamp, terminal_width
 from .util import read_text
 from .yaml import yaml_load_all
@@ -90,6 +90,12 @@ def _fs_checks(ctx: ScanContext, p: Path, kind: str, text: str) -> None:
 
 
 
+# one line that an ansible.cfg, an inventory, a playbook or a variables file has
+_ANSIBLE_RE = re.compile(
+    r"^\s*\[[\w:. -]+\]\s*$|\bansible_\w+\s*[=:]|^\s*-?\s*[\"']?[\w.]+[\"']?\s*:(?:\s|$)|"
+    r"^\s*-\s+\S|^\$ANSIBLE_VAULT;", re.M)
+
+
 def scan_file(ctx: ScanContext, p: Path, forced: Optional[str] = None) -> None:
     text = read_text(p, int(CONFIG.get("max_file_kb", 2048)))
     if text is None:
@@ -101,6 +107,8 @@ def scan_file(ctx: ScanContext, p: Path, forced: Optional[str] = None) -> None:
     ctx.files[rel] = kind
     ctx.kinds[kind] = ctx.kinds.get(kind, 0) + 1
     ctx.supp[rel] = FileSuppress(text)
+    if not _ANSIBLE_RE.search(text):
+        ctx.unknown.add(rel)
     _fs_checks(ctx, p, kind, text)
     if kind == "vault":
         analyze_vault_file(ctx, p, text)
@@ -203,6 +211,10 @@ def run_scan(path: Optional[str] = None, cfg: Optional[str] = None,
         f["detail"] = ctx.scrub(f["detail"])
         f["evidence"] = ctx.scrub(f["evidence"])
     ctx.findings.sort(key=lambda f: (-_SEV_RANK[f["severity"]], f["file"], f["line"], f["rule"]))
+    known = {k: n for k, n in ctx.kinds.items() if k != "other"}
+    empty = [n for n, k in ctx.files.items() if k in ("cfg", "inventory-ini", "inventory-yaml", "yaml") and n in ctx.unknown]
+    if not known or len(empty) == sum(known.values()):
+        raise ValueError("no Ansible content in " + str(path or cfg or inventory))
     score = compute_score(ctx.findings)
     return {
         "tool": "OAnsibleX", "version": __version__, "generated": stamp(),

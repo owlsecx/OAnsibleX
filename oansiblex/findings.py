@@ -118,6 +118,7 @@ class ScanContext:
         self.sudoers_requiretty = False
         self.pipelining_at: Optional[Tuple[str, int]] = None
         self.vault_files = 0
+        self.unknown: set = set()      # files without anything Ansible in them
 
     def rel(self, p: Path) -> str:
         try:

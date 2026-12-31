@@ -1,3 +1,16 @@
+from .report import offer_save
+from .compare import DIFF_FORMATS
+from .compare import render_diff
+from .compare import show_diff
+from .compare import read_report
+from .compare import compare_reports
+from .accepted import accepted_text
+from .accepted import apply_accepted
+from .accepted import load_accepted
+from .ui import _strip_ansi
+import io
+import contextlib
+from .interrupt import single_interrupt
 from .common import *  # noqa: F401,F403
 from .config import CONFIG, save_config
 from .demo import run_demo
@@ -27,11 +40,21 @@ def _ask_path(prompt: str, default: str = "") -> Optional[str]:
 
 
 
+def _without_accepted(rep: Dict[str, Any]) -> Dict[str, Any]:
+    """Leave out what the list of the settings accepts."""
+    if CONFIG.get("accept_file"):
+        try:
+            rep = apply_accepted(rep, load_accepted(CONFIG["accept_file"]))
+        except (OSError, ValueError) as e:
+            err("Accepted list not used: " + str(e))
+    return rep
+
+
 def _do_scan(path: Optional[str] = None, cfg: Optional[str] = None,
              inventory: Optional[str] = None) -> Optional[Dict[str, Any]]:
     try:
-        rep = spinner_run(lambda: run_scan(path, cfg, inventory, _disabled_list()), "linting")
-    except FileNotFoundError as e:
+        rep = _without_accepted(spinner_run(lambda: run_scan(path, cfg, inventory, _disabled_list()), "linting"))
+    except (FileNotFoundError, ValueError) as e:
         err(str(e))
         return None
     _LAST["report"] = rep
@@ -50,6 +73,7 @@ def _present(rep: Dict[str, Any], detailed: bool = True) -> None:
     else:
         section("Findings")
         render_table(rep, ms)
+    print(accepted_text(rep), end="")
     for e in rep.get("errors", [])[:5]:
         warn(e)
     offer_export(rep, ms)
@@ -173,6 +197,24 @@ def module_demo() -> None:
 
 
 
+def module_compare() -> None:
+    print_header("Compare two reports")
+    info("Two JSON reports of OAnsibleX; a line that only moved is no difference.")
+    old = ask("Older report")
+    new = ask("Newer report") if old else ""
+    if not new:
+        err("No path entered.")
+        return
+    try:
+        diff = compare_reports(read_report(old), read_report(new))
+    except (OSError, ValueError) as e:
+        err(str(e))
+        return
+    render_diff(diff)
+    offer_save(DIFF_FORMATS["html"](diff), "oansiblex-comparison.html")
+
+
+
 def module_settings() -> None:
     print_header("Settings")
     while True:
@@ -252,6 +294,7 @@ _MENU_ITEMS = [
     ("7", C.MAGENTA, "Last Report",        "re-display / export last scan"),
     ("8", C.MAGENTA, "Rule Catalogue",     "list rules, CWE/MITRE, explain"),
     ("9", C.BLUE,    "Self-test Demo",     "weak vs hardened sample projects"),
+    ("C", C.CYAN,    "Compare Reports",    "what is new, what was resolved"),
     ("S", C.YELLOW,  "Settings",           "min severity, disabled rules ..."),
     ("A", C.YELLOW,  "About",              "version & coverage"),
     ("X", C.RED,     "Exit",               ""),
@@ -269,6 +312,7 @@ _DISPATCH = {
     "7": module_last,
     "8": module_rules,
     "9": module_demo,
+    "C": module_compare,
     "S": module_settings,
     "A": module_about,
 }
@@ -341,12 +385,17 @@ def build_parser() -> argparse.ArgumentParser:
                     help="exit 2 if any finding at or above this severity")
     ap.add_argument("--format", "-f", choices=list(FORMATS), default=None,
                     help="report format (default: coloured console)")
-    ap.add_argument("--output", "-o", metavar="FILE", help="write report to FILE")
+    ap.add_argument("-o", "--output", metavar="FILE", help="write report to FILE")
     ap.add_argument("--txt", metavar="FILE", help="also export TXT")
+    ap.add_argument("--accept", metavar="FILE", help="JSON list of accepted findings (see the README)")
+    ap.add_argument("--baseline", metavar="OLD.json",
+                        help="audit, then show what is new and what was resolved since a saved report")
+    ap.add_argument("--compare", nargs=2, metavar=("OLD.json", "NEW.json"), help="compare two saved reports")
     ap.add_argument("--md", metavar="FILE", help="also export Markdown")
     ap.add_argument("--json", metavar="FILE", help="also export JSON")
     ap.add_argument("--csv", metavar="FILE", help="also export CSV")
     ap.add_argument("--sarif", metavar="FILE", help="also export SARIF 2.1.0")
+    ap.add_argument("--html", metavar="FILE", help="also export a self-contained HTML page")
     ap.add_argument("--disable", metavar="IDS", default="", help="comma separated rule IDs to disable")
     ap.add_argument("--list-rules", action="store_true", help="list all rules")
     ap.add_argument("--explain", metavar="RULE", help="explain a rule")
@@ -363,6 +412,15 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     if args.no_color:
         state._NO_COLOR = True
+    by_name = Path(args.output).suffix.lower().lstrip(".") if args.output else ""
+    fmt = args.format or (by_name if by_name in FORMATS else "txt")
+    if args.compare:
+        try:
+            diff = compare_reports(*(read_report(p) for p in args.compare))
+        except (OSError, ValueError) as e:
+            print(f"[ERROR] {e}", file=sys.stderr)
+            return 1
+        return show_diff(diff, fmt, args.output, args.fail_on or CONFIG.get("fail_on", "none"), _emit)
     if args.list_rules:
         print(rule_listing())
         print(f"\n{len(RULES)} rules")
@@ -375,7 +433,12 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
         print(txt)
         return 0
     if args.demo:
-        return run_demo(verbose=True)
+        if not args.output:
+            return run_demo(verbose=True)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = run_demo(verbose=True)
+        return _emit(_strip_ansi(buf.getvalue()), args.output) or rc
     if not (args.path or args.cfg or args.inventory or args.scan):
         build_parser().print_help()
         return 0
@@ -384,29 +447,45 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
     unknown = [d for d in disabled if d.strip().upper() not in RULES]
     if unknown:
         print(f"[!] unknown rule id(s) ignored: {', '.join(unknown)}", file=sys.stderr)
+    accepted = []
+    if args.accept or CONFIG.get("accept_file"):
+        try:
+            accepted = load_accepted(args.accept or CONFIG["accept_file"])
+        except (OSError, ValueError) as e:
+            print(f"[ERROR] {e}", file=sys.stderr)
+            return 1
     try:
         rep = run_scan(path, args.cfg, args.inventory, disabled, progress=not args.format)
-    except FileNotFoundError as e:
+    except (FileNotFoundError, ValueError) as e:
         print(f"[ERROR] {e}", file=sys.stderr)
         return 1
+    if accepted:
+        rep = apply_accepted(rep, accepted)
     ms = args.min_severity or str(CONFIG.get("min_severity", "info"))
+    rep["min_severity"] = ms
+    if args.baseline:
+        try:
+            diff = compare_reports(read_report(args.baseline), rep)
+        except (OSError, ValueError) as e:
+            print(f"[ERROR] {e}", file=sys.stderr)
+            return 1
+        return show_diff(diff, fmt, args.output, args.fail_on or CONFIG.get("fail_on", "none"), _emit)
     rc = 0
     if args.score:
         print(f"score={rep['score']} grade={rep['grade']} " +
               " ".join(f"{s}={rep['counts'][s]}" for s in SEVERITIES))
-    elif args.format:
-        rc = _emit(FORMATS[args.format](rep, ms), args.output)
+    elif args.format or args.output:
+        rc = _emit(FORMATS[fmt](rep, ms), args.output)
     else:
         print_header(f"OAnsibleX v{__version__} — {rep['root']}")
         render_summary(rep)
         if not args.quiet:
             render_findings(rep, ms)
-        if args.output:
-            rc = _emit(report_to_txt(rep, ms), args.output)
-    for fmt in FORMATS:
-        target = getattr(args, fmt, None)
+        print(accepted_text(rep), end="")
+    for kind in FORMATS:
+        target = getattr(args, kind, None)
         if target:
-            rc = _emit(FORMATS[fmt](rep, ms), target) or rc
+            rc = _emit(FORMATS[kind](rep, ms), target) or rc
     fo = args.fail_on or str(CONFIG.get("fail_on", "none"))
     if fo != "none" and any(sev_at_least(f["severity"], fo) for f in rep["findings"]):
         print(f"[!] fail-on {fo}: threshold reached", file=sys.stderr)
@@ -416,6 +495,7 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
 
 
 def main() -> None:
+    single_interrupt()
     if len(sys.argv) > 1:
         try:
             sys.exit(cli_main())
@@ -425,7 +505,7 @@ def main() -> None:
     else:
         try:
             main_menu()
-        except KeyboardInterrupt:
+        except (KeyboardInterrupt, EOFError):
             print(color("\n\n  [!] Interrupted. Goodbye!\n", C.YELLOW))
             sys.exit(0)
         except Exception as e:
